@@ -45,40 +45,41 @@ void CAccuracyFix::ServerActivate()
 	}
 }
 
-// Post hook: the bullet trace already has the vanilla spread in it (vEnd), so we only scale
-// how far vEnd is from the exact aim direction. Traces without spread (status bar, etc) are left untouched.
-void CAccuracyFix::TraceLine(const float* vStart, const float* vEnd, int fNoMonsters, edict_t* pentToSkip, TraceResult* ptr)
+// Pre hook (the engine clears trace_flags after the trace, so FTRACE_BULLET is only visible before it): the bullet
+// trace already has the vanilla spread in it (vEnd), so we only scale how far vEnd is from the exact aim direction.
+// Only ReGameDLL bullet traces are touched. Returns true when it ran the (rescaled) trace itself.
+bool CAccuracyFix::TraceLine(const float* vStart, const float* vEnd, int fNoMonsters, edict_t* pentToSkip, TraceResult* ptr)
 {
-	if ((fNoMonsters != dont_ignore_monsters) || (gpGlobals->trace_flags == FTRACE_FLASH) || FNullEnt(pentToSkip))
+	if ((fNoMonsters != dont_ignore_monsters) || !(gpGlobals->trace_flags & FTRACE_BULLET) || FNullEnt(pentToSkip))
 	{
-		return;
+		return false;
 	}
 
 	auto EntityIndex = g_engfuncs.pfnIndexOfEdict(pentToSkip);
 
 	if (EntityIndex < 1 || EntityIndex > gpGlobals->maxClients)
 	{
-		return;
+		return false;
 	}
 
 	auto Player = UTIL_PlayerByIndexSafe(EntityIndex);
 
 	if (!Player || !Player->IsAlive() || !Player->m_pActiveItem)
 	{
-		return;
+		return false;
 	}
 
 	auto WeaponID = Player->m_pActiveItem->m_iId;
 
 	if (WeaponID < 0 || WeaponID > MAX_WEAPONS || !this->m_af_spread[WeaponID])
 	{
-		return;
+		return false;
 	}
 
 	// No-scope AWP keeps its vanilla spread
 	if (WeaponID == WEAPON_AWP && Player->m_iFOV >= DEFAULT_FOV)
 	{
-		return;
+		return false;
 	}
 
 	auto Scale = (this->m_af_spread_all->value >= 0.0f) ? this->m_af_spread_all->value : this->m_af_spread[WeaponID]->value;
@@ -111,7 +112,7 @@ void CAccuracyFix::TraceLine(const float* vStart, const float* vEnd, int fNoMons
 
 	if (Scale == 1.0f)
 	{
-		return;
+		return false;
 	}
 
 	Vector Start = vStart;
@@ -122,7 +123,7 @@ void CAccuracyFix::TraceLine(const float* vStart, const float* vEnd, int fNoMons
 
 	if (Length <= 0.0f)
 	{
-		return;
+		return false;
 	}
 
 	// Aim direction as the weapon code sees it: view angle + recoil (AngleVectors does not touch gpGlobals)
@@ -134,4 +135,6 @@ void CAccuracyFix::TraceLine(const float* vStart, const float* vEnd, int fNoMons
 	Vector End = Start + (Forward + ((Delta / Length) - Forward) * Scale) * Length;
 
 	g_engfuncs.pfnTraceLine(Start, End, fNoMonsters, pentToSkip, ptr);
+
+	return true;
 }
