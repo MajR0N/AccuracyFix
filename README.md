@@ -18,6 +18,13 @@
     <br>To download latest ReGameDLL_CS: <a href="https://github.com/s1lentq/ReGameDLL_CS/actions?query=is%3Asuccess+branch%3Amaster+event%3Apush">Lastest Action (Master Builds) of ReHLDS here</a>
 </p>
 
+<h3>Notes</h3>
+<ul>
+    <li>Only bullet traces fired by ReGameDLL are changed (the plugin checks <code>FTRACE_BULLET</code>); other traces a player makes while holding a gun are left alone.</li>
+    <li>This plugin scales the spread, it does not change how it grows. ReGameDLL grows the spread of a spray gradually (float division of the shot count); the original game kept it tight for the first five shots (integer division). That is a ReGameDLL build setting, not an <code>af_</code> setting.</li>
+    <li>Hit registration also depends on the hitboxes. See the companion <a href="https://github.com/MajR0N/hitbox_fixer">Hitbox Fixer</a>.</li>
+</ul>
+
 ------
 
 <h3>Settings and variables</h3>
